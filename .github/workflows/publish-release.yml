@@ -1,4 +1,4 @@
-name: Publish Gmap 2.13.0 Release
+name: Publish Gmap 2.13.0 Release # two-phase LAN discovery
 
 on:
   push:
