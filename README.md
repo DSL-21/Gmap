@@ -1,4 +1,4 @@
-# Gmap 2.11.0 — Rootless Android Network Scanner
+# Gmap 2.12.0 — Rootless Android Network Scanner
 
 Gmap is a native Android network scanner and security-audit toolkit built with Kotlin, Jetpack Compose and standard Android networking APIs. It runs without root or a companion computer.
 
@@ -10,18 +10,18 @@ The Web audit uses a DNS-pinned HTTP client, retains normal TLS SNI and certific
 
 ## Modules
 
-Gmap 2.11.0 keeps the primary interface focused on four destinations: Network, Scan, Web and Results. Settings are available from the top app bar.
+Gmap 2.12.0 keeps the primary interface focused on four destinations: Network, Scan, Web and Results. Settings are available from the top app bar.
 
 ### Network discovery
 
-- Active connection type, interface, IPv4/IPv6 addresses, default gateway and DNS servers.
-- Local IPv4 discovery for subnets from /22 through /30.
+- Active Wi-Fi/Ethernet LAN selection, interface, IPv4/IPv6 addresses, default gateway and DNS servers. A VPN or mobile default route does not replace the selected LAN interface.
+- Local IPv4 discovery for subnets from /16 through /30, with a strict maximum of 4,096 candidate hosts.
 - Parallel TCP presence probes across 27 commonly used service ports.
 - Concurrent work is bounded to keep socket and coroutine usage under control.
 - Devices are sorted by IPv4 address and assigned a likely role such as Printer, NAS/File sharing, Camera/IoT, Remote access, Web service or Server.
 - A discovered device can be opened directly in the single-host TCP scanner.
 
-Local discovery uses ordinary TCP connections, not ARP. A device that does not answer any of the selected TCP ports will not appear in the discovered-device list. Device-role labels are estimates based on observed ports, not authenticated device identification.
+Local discovery uses TCP connections bound to the selected Android Wi-Fi/Ethernet network, not ARP. It is unavailable on mobile data alone. A device that does not answer any of the 27 selected TCP ports will not appear in the discovered-device list; client isolation and firewall rules can also prevent discovery. Device-role labels are estimates based on observed ports, not authenticated device identification.
 
 ### TCP host scanner
 
