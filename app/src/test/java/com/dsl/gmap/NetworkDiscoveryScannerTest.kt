@@ -16,9 +16,15 @@ class NetworkDiscoveryScannerTest {
         assertTrue(hosts.none { it.hostAddress == "192.168.1.10" })
     }
 
+    @Test
+    fun supportsCommonLargerLanSubnetsWithinSafetyLimit() {
+        assertEquals(2045, Ipv4Subnet.hostAddresses("192.168.0.10/21").size)
+        assertEquals(4093, Ipv4Subnet.hostAddresses("192.168.0.10/20").size)
+    }
+
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsSubnetsLargerThanMobileDiscoveryLimit() {
-        Ipv4Subnet.hostAddresses("192.168.0.10/21")
+    fun rejectsSubnetsThatExceedDiscoveryHostLimit() {
+        Ipv4Subnet.hostAddresses("192.168.0.10/16")
     }
 
     @Test(expected = IllegalArgumentException::class)
