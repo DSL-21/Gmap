@@ -84,5 +84,5 @@ jobs:
             release-assets/gmap-2.12.0.apk.sha256 \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Gmap 2.12.0 — hardened Web Audit" \
+            --title "Gmap 2.12.0 — rootless LAN discovery fix" \
             --notes-file release-assets/release-notes.md
