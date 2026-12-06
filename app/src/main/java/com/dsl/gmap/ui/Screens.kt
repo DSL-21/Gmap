@@ -196,10 +196,10 @@ fun DashboardScreen(
                     discoveryJob?.cancel()
                 } else {
                     val cidr = localIpv4
-                    if (cidr == null || network.discoveryNetwork == null) {
+                    val lanNetwork = network.discoveryNetwork
+                    if (cidr == null || lanNetwork == null) {
                         discoveryError = "Local discovery requires an active Wi-Fi or Ethernet connection with an IPv4 address. Mobile data alone does not provide a local LAN to scan."
                     } else {
-                        val lanNetwork = network.discoveryNetwork
                         requestLocalNetworkPermission(
                             {
                                 discoveredHosts = emptyList()
