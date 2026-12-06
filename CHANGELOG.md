@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.12.0 — 2026-12-06
+
+### Local network discovery reliability
+- Select a Wi-Fi/Ethernet LAN interface independently of Android's default route, preventing a VPN or cellular default network from supplying the wrong subnet.
+- Bind every TCP presence probe to the selected Android Network socket factory so probes use the same interface as the discovered IPv4 CIDR.
+- Use the selected LAN interface's IPv4 address and prefix; mobile-data-only connections no longer present a cellular subnet as a scannable LAN.
+- Accept CIDR prefixes /16–/30 with a hard limit of 4,096 candidate hosts; the largest full subnet scanned is /20.
+- Surface local-network permission exceptions rather than silently treating them as hosts with no open ports.
+- Clarify empty-result messaging: devices that do not answer one of the 27 TCP presence ports remain undiscovered.
+
+### Rootless and privacy guarantees
+- Retain standard Android sockets and the Android Network socket factory; no root, raw sockets, ARP access, monitor mode or packet injection.
+- Keep scan results in RAM only. No history database, file export, analytics or cloud sync was introduced.
+
+### Validation
+- Added regression tests for /21 and /20 subnet support and the 4,096-host safety limit.
+- GitHub Actions runs Android Lint, JVM unit tests and APK assembly. Real-device validation across Wi-Fi routers, VPN configurations and Android OEMs is still required.
+
 ## 2.11.0 — 2026-11-23
 
 ### Web Audit security and reliability overhaul
