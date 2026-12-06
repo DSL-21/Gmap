@@ -102,7 +102,7 @@ fun DashboardScreen(
     var discoveredHosts by remember { mutableStateOf<List<com.dsl.gmap.network.DiscoveredHost>>(emptyList()) }
     var discoveryProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var discoveryError by remember { mutableStateOf<String?>(null) }
-    val localIpv4 = network.addresses.firstOrNull { it.contains('.') && it.contains('/') }
+    val localIpv4 = network.localIpv4Cidr
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
@@ -196,9 +196,10 @@ fun DashboardScreen(
                     discoveryJob?.cancel()
                 } else {
                     val cidr = localIpv4
-                    if (cidr == null) {
-                        discoveryError = "No active IPv4 network."
+                    if (cidr == null || network.discoveryNetwork == null) {
+                        discoveryError = "Local discovery requires an active Wi-Fi or Ethernet connection with an IPv4 address. Mobile data alone does not provide a local LAN to scan."
                     } else {
+                        val lanNetwork = network.discoveryNetwork
                         requestLocalNetworkPermission(
                             {
                                 discoveredHosts = emptyList()
@@ -206,9 +207,11 @@ fun DashboardScreen(
                                 discoveryError = null
                                 discoveryJob = scope.launch {
                                     try {
-                                        discoveredHosts = com.dsl.gmap.network.NetworkDiscoveryScanner().scan(cidr) { done, total ->
-                                            discoveryProgress = done to total
-                                        }
+                                        discoveredHosts = com.dsl.gmap.network.NetworkDiscoveryScanner().scan(
+                                            localCidr = cidr,
+                                            onProgress = { done, total -> discoveryProgress = done to total },
+                                            socketFactory = lanNetwork.socketFactory
+                                        )
                                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                         throw cancelled
                                     } catch (exception: Exception) {
@@ -248,7 +251,7 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             } else if (discoveryError == null && discoveredHosts.isEmpty()) {
-                Text("No responding hosts found.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("No devices responded on the 27 TCP discovery ports. Some active devices may not expose these services.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             } else if (discoveryError == null) {
                 Text("${done} / ${total} addresses checked", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
