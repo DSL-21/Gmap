@@ -1,4 +1,4 @@
-name: Publish Gmap 2.12.0 Release
+name: Publish Gmap 2.13.0 Release
 
 on:
   push:
@@ -10,13 +10,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: publish-gmap-2-12-0
+  group: publish-gmap-2-13-0
   cancel-in-progress: false
 
 jobs:
   publish-release:
-    name: Build, test and publish Gmap 2.12.0
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release Gmap v2.12.0')
+    name: Build, test and publish Gmap 2.13.0
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release Gmap v2.13.0')
     runs-on: ubuntu-latest
     steps:
       - name: Check out release source
@@ -51,18 +51,19 @@ jobs:
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/debug/app-debug.apk release-assets/gmap-2.12.0.apk
-          (cd release-assets && sha256sum gmap-2.12.0.apk > gmap-2.12.0.apk.sha256)
+          cp app/build/outputs/apk/debug/app-debug.apk release-assets/gmap-2.13.0.apk
+          (cd release-assets && sha256sum gmap-2.13.0.apk > gmap-2.13.0.apk.sha256)
           cat > release-assets/release-notes.md <<'EOF'
-          ## Gmap 2.12.0 — local network discovery fix
+          ## Gmap 2.13.0 — faster two-phase LAN discovery
 
-          ### Local LAN discovery
-          - Selects a real Wi-Fi/Ethernet network for local discovery instead of blindly using Android's default route, which can point to a VPN or mobile network.
-          - Uses the selected Android Network socket factory so TCP probes leave through the same interface that supplied the local IPv4 subnet.
-          - Uses the selected LAN interface's IPv4 address and prefix, and clearly disables LAN discovery when only mobile data is available.
+          ### Faster two-phase LAN discovery
+          - Checks 17 high-value TCP service ports across the subnet in a fast first pass.
+          - Checks the remaining 10 ports only on hosts that respond during the fast pass, retaining the full 27-port inventory for discovered hosts.
+          - Reduces the default TCP connect timeout to 250 ms and raises the bounded probe ceiling to 256.
+          - Uses bounded batches of 64 hosts to control coroutine and socket pressure.
+          - Preserves selection of the active Wi-Fi/Ethernet interface and binds probes to its Android Network socket factory.
           - Accepts CIDR prefixes /16 through /30 with a hard cap of 4,096 candidate hosts; the largest full subnet scanned is /20.
-          - Surfaces local-network permission failures instead of silently converting them into an empty device list.
-          - Clarifies that the 27-port TCP discovery method cannot identify devices that do not answer any probed service port.
+          - Clarifies the trade-off: devices that answer none of the 17 fast-pass ports may not be found, even if they expose a service in the deeper 10-port pass.
 
           ### Privacy and platform
           - Remains fully non-root and uses standard Android networking APIs only.
@@ -78,12 +79,12 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: v2.12.0
+          RELEASE_TAG: v2.13.0
         run: |
           gh release create "$RELEASE_TAG" \
-            release-assets/gmap-2.12.0.apk \
-            release-assets/gmap-2.12.0.apk.sha256 \
+            release-assets/gmap-2.13.0.apk \
+            release-assets/gmap-2.13.0.apk.sha256 \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Gmap 2.12.0 — rootless LAN discovery fix" \
+            --title "Gmap 2.13.0 — rootless LAN discovery fix" \
             --notes-file release-assets/release-notes.md
