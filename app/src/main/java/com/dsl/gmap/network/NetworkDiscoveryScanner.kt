@@ -82,49 +82,82 @@ object DeviceRoleClassifier {
 class NetworkDiscoveryScanner {
     suspend fun scan(
         localCidr: String,
-        timeoutMs: Int = 350,
+        timeoutMs: Int = DEFAULT_TIMEOUT_MS,
         onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> },
         socketFactory: SocketFactory = SocketFactory.getDefault()
     ): List<DiscoveredHost> {
         require(timeoutMs in 100..2000) { "Timeout must be between 100 and 2000 ms." }
         val targets = Ipv4Subnet.hostAddresses(localCidr)
         val semaphore = Semaphore(MAX_CONCURRENT_PROBES)
-        val discovered = ArrayList<DiscoveredHost>()
+        val results = LinkedHashMap<Inet4Address, MutableList<Pair<Int, Long>>>()
+
+        // Pass 1 checks the ports most likely to identify a LAN device.
+        // A deeper pass is reserved for hosts that answered at least one fast probe.
         var completed = 0
-
-        // Work in small batches so both host and per-port coroutine counts stay bounded.
         for (batch in targets.chunked(MAX_CONCURRENT_HOSTS)) {
-            val batchResults = coroutineScope {
-                batch.map { target ->
-                    async {
-                        val responsivePorts = coroutineScope {
-                            COMMON_TCP_PORTS.map { port ->
-                                async(Dispatchers.IO) {
-                                    semaphore.withPermit { probePort(target, port, timeoutMs, socketFactory) }
-                                }
-                            }.awaitAll().filterNotNull()
-                        }
-
-                        if (responsivePorts.isEmpty()) null else {
-                            val ports = responsivePorts.map { it.first }.sorted()
-                            DiscoveredHost(
-                                address = target.hostAddress ?: target.toString(),
-                                openPorts = ports,
-                                latencyMs = responsivePorts.minOf { it.second },
-                                likelyRole = DeviceRoleClassifier.classify(ports)
-                            )
-                        }
-                    }
-                }.awaitAll()
+            val batchResults = probeBatch(batch, FAST_TCP_PORTS, timeoutMs, socketFactory, semaphore)
+            batchResults.forEach { (address, ports) ->
+                if (ports.isNotEmpty()) results.getOrPut(address) { mutableListOf() }.addAll(ports)
             }
-            discovered += batchResults.filterNotNull()
             completed += batch.size
             onProgress(completed, targets.size)
         }
-        return discovered.sortedBy { addressToLong(it.address) }
+
+        val candidates = results.keys.toList()
+        val deepPorts = COMMON_TCP_PORTS.filterNot(FAST_TCP_PORTS.toSet()::contains)
+        if (candidates.isNotEmpty() && deepPorts.isNotEmpty()) {
+            val totalWork = targets.size + candidates.size
+            onProgress(targets.size, totalWork)
+            var deepCompleted = 0
+            for (batch in candidates.chunked(MAX_CONCURRENT_HOSTS)) {
+                val batchResults = probeBatch(batch, deepPorts, timeoutMs, socketFactory, semaphore)
+                batchResults.forEach { (address, ports) ->
+                    if (ports.isNotEmpty()) results.getOrPut(address) { mutableListOf() }.addAll(ports)
+                }
+                deepCompleted += batch.size
+                onProgress(targets.size + deepCompleted, totalWork)
+            }
+        }
+
+        return results.map { (address, ports) ->
+            val uniquePorts = ports.distinctBy { it.first }.sortedBy { it.first }
+            val openPorts = uniquePorts.map { it.first }
+            DiscoveredHost(
+                address = address.hostAddress ?: address.toString(),
+                openPorts = openPorts,
+                latencyMs = uniquePorts.minOf { it.second },
+                likelyRole = DeviceRoleClassifier.classify(openPorts)
+            )
+        }.sortedBy { addressToLong(it.address) }
     }
 
-    private fun probePort(address: Inet4Address, port: Int, timeoutMs: Int, socketFactory: SocketFactory): Pair<Int, Long>? {
+    private suspend fun probeBatch(
+        targets: List<Inet4Address>,
+        ports: List<Int>,
+        timeoutMs: Int,
+        socketFactory: SocketFactory,
+        semaphore: Semaphore
+    ): List<Pair<Inet4Address, List<Pair<Int, Long>>>> = coroutineScope {
+        targets.map { target ->
+            async {
+                val responsivePorts = coroutineScope {
+                    ports.map { port ->
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit { probePort(target, port, timeoutMs, socketFactory) }
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+                target to responsivePorts
+            }
+        }.awaitAll()
+    }
+
+    private fun probePort(
+        address: Inet4Address,
+        port: Int,
+        timeoutMs: Int,
+        socketFactory: SocketFactory
+    ): Pair<Int, Long>? {
         val started = System.nanoTime()
         return try {
             socketFactory.createSocket().use { socket ->
@@ -147,8 +180,16 @@ class NetworkDiscoveryScanner {
     }
 
     companion object {
-        const val MAX_CONCURRENT_HOSTS = 32
-        const val MAX_CONCURRENT_PROBES = 128
+        const val DEFAULT_TIMEOUT_MS = 250
+        const val MAX_CONCURRENT_HOSTS = 64
+        const val MAX_CONCURRENT_PROBES = 256
+
+        // Broad first-pass coverage: common access, file-sharing, printer, camera and IoT ports.
+        val FAST_TCP_PORTS = listOf(
+            21, 22, 23, 53, 80, 139, 443, 445, 554, 631,
+            1883, 3389, 5000, 8080, 8443, 9100, 32400
+        )
+
         val COMMON_TCP_PORTS = listOf(
             21, 22, 23, 25, 53, 80, 110, 139, 143, 443, 445, 554,
             631, 993, 995, 1883, 3306, 3389, 5000, 5432, 5900,
