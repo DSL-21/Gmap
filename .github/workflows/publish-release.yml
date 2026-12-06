@@ -59,7 +59,7 @@ jobs:
           - Selects a real Wi-Fi/Ethernet network for local discovery instead of blindly using Android's default route, which can point to a VPN or mobile network.
           - Uses the selected Android Network socket factory so TCP probes leave through the same interface that supplied the local IPv4 subnet.
           - Uses the selected LAN interface's IPv4 address and prefix, and clearly disables LAN discovery when only mobile data is available.
-          - Supports LAN subnets from /16 through /30 while enforcing a hard cap of 4,096 candidate hosts.
+          - Accepts CIDR prefixes /16 through /30 with a hard cap of 4,096 candidate hosts; the largest full subnet scanned is /20.
           - Surfaces local-network permission failures instead of silently converting them into an empty device list.
           - Clarifies that the 27-port TCP discovery method cannot identify devices that do not answer any probed service port.
 
