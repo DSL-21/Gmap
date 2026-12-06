@@ -12,7 +12,9 @@ data class ActiveNetworkSnapshot(
     val addresses: List<String>,
     val gateway: String?,
     val dnsServers: List<String>,
+    /** Wi-Fi/Ethernet network selected for LAN discovery, never cellular or VPN. */
     val discoveryNetwork: Network? = null,
+    /** IPv4 address/prefix on the selected LAN interface. */
     val localIpv4Cidr: String? = null
 ) {
     val canDiscoverLocalNetwork: Boolean
@@ -23,25 +25,28 @@ object ActiveNetworkInspector {
     fun inspect(context: Context): ActiveNetworkSnapshot {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val active = manager.activeNetwork
+        val activeCapabilities = active?.let(manager::getNetworkCapabilities)
         val activeProperties = active?.let(manager::getLinkProperties)
 
-        // The default route can be a VPN/mobile network while Wi-Fi is also connected.
-        // Prefer a real Wi-Fi/Ethernet transport for LAN discovery.
+        // The default route may be a VPN or mobile network even while Wi-Fi is connected.
+        // Prefer a real Wi-Fi/Ethernet transport for local subnet discovery.
         val lan = manager.allNetworks.mapNotNull { candidate ->
-            val caps = manager.getNetworkCapabilities(candidate) ?: return@mapNotNull null
-            val wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-            val ethernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-            if (!wifi && !ethernet) return@mapNotNull null
-            val props = manager.getLinkProperties(candidate) ?: return@mapNotNull null
-            val ipv4 = props.linkAddresses.firstOrNull { link ->
+            val capabilities = manager.getNetworkCapabilities(candidate) ?: return@mapNotNull null
+            val isWifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            val isEthernet = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            if (!isWifi && !isEthernet) return@mapNotNull null
+            val properties = manager.getLinkProperties(candidate) ?: return@mapNotNull null
+            val ipv4 = properties.linkAddresses.firstOrNull { link ->
                 val address = link.address
-                address is Inet4Address && !address.isLoopbackAddress &&
-                    !address.isLinkLocalAddress && !address.isAnyLocalAddress
+                address is Inet4Address &&
+                    !address.isLoopbackAddress &&
+                    !address.isLinkLocalAddress &&
+                    !address.isAnyLocalAddress
             } ?: return@mapNotNull null
-            Triple(candidate, props, ipv4)
+            Triple(candidate, properties, ipv4)
         }.sortedBy { candidate ->
-            if (manager.getNetworkCapabilities(candidate.first)
-                    ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) 0 else 1
+            val caps = manager.getNetworkCapabilities(candidate.first)
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) 0 else 1
         }.firstOrNull()
 
         val selectedNetwork = lan?.first ?: active
@@ -61,7 +66,9 @@ object ActiveNetworkInspector {
             ?.filterNot { it.address.isLoopbackAddress || it.address.isAnyLocalAddress }
             ?.map { "${it.address.hostAddress}/${it.prefixLength}" }
             .orEmpty()
-        val gateway = properties?.routes?.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress
+        val gateway = properties?.routes
+            ?.firstOrNull { it.isDefaultRoute }
+            ?.gateway?.hostAddress
         val dnsServers = properties?.dnsServers?.mapNotNull { it.hostAddress }.orEmpty()
 
         return ActiveNetworkSnapshot(
