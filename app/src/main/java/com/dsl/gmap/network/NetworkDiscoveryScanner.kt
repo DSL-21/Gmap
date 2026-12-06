@@ -10,7 +10,6 @@ import java.net.ConnectException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.Socket
 import java.net.SocketTimeoutException
 import javax.net.SocketFactory
 import java.util.concurrent.TimeUnit
@@ -136,8 +135,6 @@ class NetworkDiscoveryScanner {
         } catch (_: ConnectException) {
             null
         } catch (_: SocketTimeoutException) {
-            null
-        } catch (_: SecurityException) {
             null
         } catch (_: Exception) {
             null
