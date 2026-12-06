@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.13.0 — 2026-12-06
+
+### Faster two-phase LAN discovery
+- Replaced the all-27-ports-per-address sweep with a 17-port fast pass covering common access, web, file-sharing, printer, camera, remote-access and IoT services.
+- Run the remaining 10 TCP presence checks only against hosts that responded during the fast pass; discovered hosts retain the full 27-port result set.
+- Reduced the default local-discovery TCP connect timeout from 350 ms to 250 ms.
+- Increased the bounded outstanding-probe ceiling from 128 to 256 and the host batch size from 32 to 64.
+- Reduced per-batch coroutine fan-out by probing fewer ports across the full subnet first, then doing deeper checks only on responsive hosts.
+- Progress advances after each bounded host batch and accounts for the deeper candidate-host pass.
+- Kept standard Android sockets and the selected Wi-Fi/Ethernet Network socket factory. No root, raw sockets, ARP, monitor mode or packet injection.
+
+### Accuracy and limitations
+- The fast pass includes high-value ports such as SSH, DNS, HTTP(S), SMB, RTSP, IPP, MQTT, RDP, printer RAW and Plex; the deep pass completes the same 27-port inventory for each responsive host.
+- A host that blocks or does not answer every fast-pass port can be missed even if it exposes a less common port found only in the deep pass. Local discovery remains a TCP presence check, not a complete LAN inventory.
+- Results remain in RAM only. No history, export, analytics or cloud sync was added.
+
+### Validation
+- Added regression tests for fast/deep port coverage, uniqueness, the default timeout and concurrency ceiling.
+- Android Lint, unit tests and APK assembly must pass in GitHub Actions. Physical-device speed, battery and router compatibility still require testing.
+
+
 ## 2.12.0 — 2026-12-06
 
 ### Local network discovery reliability

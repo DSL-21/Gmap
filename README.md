@@ -1,4 +1,4 @@
-# Gmap 2.12.0 — Rootless Android Network Scanner
+# Gmap 2.13.0 — Rootless Android Network Scanner
 
 Gmap is a native Android network scanner and security-audit toolkit built with Kotlin, Jetpack Compose and standard Android networking APIs. It runs without root or a companion computer.
 
@@ -10,14 +10,14 @@ The Web audit uses a DNS-pinned HTTP client, retains normal TLS SNI and certific
 
 ## Modules
 
-Gmap 2.12.0 keeps the primary interface focused on four destinations: Network, Scan, Web and Results. Settings are available from the top app bar.
+Gmap 2.13.0 keeps the primary interface focused on four destinations: Network, Scan, Web and Results. Settings are available from the top app bar.
 
 ### Network discovery
 
 - Active Wi-Fi/Ethernet LAN selection, interface, IPv4/IPv6 addresses, default gateway and DNS servers. A VPN or mobile default route does not replace the selected LAN interface.
 - Local IPv4 discovery for CIDR prefixes /16 through /30, capped at 4,096 candidate hosts (the largest full subnet scanned is /20).
-- Parallel TCP presence probes across 27 commonly used service ports.
-- Concurrent work is bounded to keep socket and coroutine usage under control.
+- Two-phase TCP presence discovery: a fast pass checks 17 high-value LAN service ports across the subnet, then a deep pass checks the remaining 10 ports only on hosts that responded.
+- The fast pass uses a 250 ms default connect timeout, batches 64 hosts and caps outstanding probes at 256; all work remains bounded and cancellable.
 - Devices are sorted by IPv4 address and assigned a likely role such as Printer, NAS/File sharing, Camera/IoT, Remote access, Web service or Server.
 - A discovered device can be opened directly in the single-host TCP scanner.
 
