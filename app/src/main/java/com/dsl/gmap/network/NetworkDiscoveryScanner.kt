@@ -12,6 +12,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import javax.net.SocketFactory
 import java.util.concurrent.TimeUnit
 
 data class DiscoveredHost(
@@ -33,7 +34,7 @@ object Ipv4Subnet {
         val prefix = parts[1].toIntOrNull() ?: throw IllegalArgumentException("Invalid subnet prefix.")
 
         require(prefix in MIN_PREFIX..MAX_PREFIX) {
-            "Subnet /$prefix is outside the supported discovery range (/$MIN_PREFIX to /$MAX_PREFIX)."
+            "Subnet /$prefix is not a supported IPv4 LAN prefix."
         }
 
         val raw = localAddress.address
@@ -42,6 +43,10 @@ object Ipv4Subnet {
         val hostMask = (1L shl hostBits) - 1L
         val network = ipValue and (hostMask.inv() and 0xffffffffL)
         val broadcast = network or hostMask
+        val hostCount = (broadcast - network - 1).coerceAtLeast(0L)
+        require(hostCount in 1..MAX_DISCOVERY_HOSTS.toLong()) {
+            "This subnet contains $hostCount usable addresses. Gmap limits local discovery to $MAX_DISCOVERY_HOSTS hosts; connect to a narrower LAN subnet."
+        }
 
         return (network + 1 until broadcast)
             .filter { it != ipValue }
@@ -54,8 +59,9 @@ object Ipv4Subnet {
     }
 
     private val IPV4_PATTERN = Regex("""^\d{1,3}(?:\.\d{1,3}){3}$""")
-    const val MIN_PREFIX = 22
+    const val MIN_PREFIX = 16
     const val MAX_PREFIX = 30
+    const val MAX_DISCOVERY_HOSTS = 4096
 }
 
 object DeviceRoleClassifier {
@@ -78,7 +84,8 @@ class NetworkDiscoveryScanner {
     suspend fun scan(
         localCidr: String,
         timeoutMs: Int = 350,
-        onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> }
+        onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> },
+        socketFactory: SocketFactory = SocketFactory.getDefault()
     ): List<DiscoveredHost> {
         require(timeoutMs in 100..2000) { "Timeout must be between 100 and 2000 ms." }
         val targets = Ipv4Subnet.hostAddresses(localCidr)
@@ -94,7 +101,7 @@ class NetworkDiscoveryScanner {
                         val responsivePorts = coroutineScope {
                             COMMON_TCP_PORTS.map { port ->
                                 async(Dispatchers.IO) {
-                                    semaphore.withPermit { probePort(target, port, timeoutMs) }
+                                    semaphore.withPermit { probePort(target, port, timeoutMs, socketFactory) }
                                 }
                             }.awaitAll().filterNotNull()
                         }
@@ -118,10 +125,10 @@ class NetworkDiscoveryScanner {
         return discovered.sortedBy { addressToLong(it.address) }
     }
 
-    private fun probePort(address: Inet4Address, port: Int, timeoutMs: Int): Pair<Int, Long>? {
+    private fun probePort(address: Inet4Address, port: Int, timeoutMs: Int, socketFactory: SocketFactory): Pair<Int, Long>? {
         val started = System.nanoTime()
         return try {
-            Socket().use { socket ->
+            socketFactory.createSocket().use { socket ->
                 socket.tcpNoDelay = true
                 socket.connect(InetSocketAddress(address, port), timeoutMs)
             }
