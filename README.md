@@ -15,7 +15,7 @@ Gmap 2.12.0 keeps the primary interface focused on four destinations: Network, S
 ### Network discovery
 
 - Active Wi-Fi/Ethernet LAN selection, interface, IPv4/IPv6 addresses, default gateway and DNS servers. A VPN or mobile default route does not replace the selected LAN interface.
-- Local IPv4 discovery for subnets from /16 through /30, with a strict maximum of 4,096 candidate hosts.
+- Local IPv4 discovery for CIDR prefixes /16 through /30, capped at 4,096 candidate hosts (the largest full subnet scanned is /20).
 - Parallel TCP presence probes across 27 commonly used service ports.
 - Concurrent work is bounded to keep socket and coroutine usage under control.
 - Devices are sorted by IPv4 address and assigned a likely role such as Printer, NAS/File sharing, Camera/IoT, Remote access, Web service or Server.
