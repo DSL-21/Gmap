@@ -13,8 +13,8 @@ android {
         minSdk = 26
         // Android 17 local-network access is requested at runtime for LAN scans.
         targetSdk = 37
-        versionCode = 15
-        versionName = "2.11.0"
+        versionCode = 16
+        versionName = "2.12.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
